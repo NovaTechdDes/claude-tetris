@@ -4,17 +4,7 @@ const COLS = 10;
 const ROWS = 20;
 const BLOCK = 30;
 
-const COLORS = [
-  null,
-  '#4dd0e1', // I - cyan
-  '#ffd54f', // O - yellow
-  '#ba68c8', // T - purple
-  '#81c784', // S - green
-  '#e57373', // Z - red
-  '#90caf9', // J - pale blue
-  '#ffb74d', // L - orange
-  '#9e9e9e', // N - tuerca (gris metálico)
-];
+// La paleta de colores (COLORS) la provee la skin activa: ver sección SKINS.
 
 const PIECES = [
   null,
@@ -161,14 +151,8 @@ function updateHUD() {
 
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
-  const color = COLORS[colorIndex];
-  context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
-  context.globalAlpha = 1;
+  // Delega en la skin activa (ver sección SKINS).
+  activeSkin.drawBlock(context, x, y, COLORS[colorIndex], size, alpha ?? 1);
 }
 
 function drawGrid() {
@@ -224,6 +208,7 @@ function drawNext() {
 function endGame() {
   gameOver = true;
   cancelAnimationFrame(animId);
+  redrawForSkin(); // dibuja el tablero final (el loop corta antes de draw())
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
   overlay.classList.remove('hidden');
@@ -697,5 +682,224 @@ themeToggle.addEventListener('click', () => {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawGrid();
 });
+
+// ==== SKINS ====
+// Cada skin define su paleta (índices 1–8, el 0 es "vacío") y cómo se dibuja
+// un bloque. Todas las funciones de dibujo usan save()/restore() para que
+// globalAlpha (ghost) y shadowBlur (neón) no se filtren a la grilla ni a
+// otros bloques.
+
+const SKIN_STORAGE_KEY = 'tetris-skin';
+const DEFAULT_SKIN = 'retro';
+
+// Path de rectángulo redondeado: usa roundRect si existe, si no arcTo.
+function roundRectPath(context, x, y, w, h, r) {
+  context.beginPath();
+  if (typeof context.roundRect === 'function') {
+    context.roundRect(x, y, w, h, r);
+    return;
+  }
+  context.moveTo(x + r, y);
+  context.arcTo(x + w, y, x + w, y + h, r);
+  context.arcTo(x + w, y + h, x, y + h, r);
+  context.arcTo(x, y + h, x, y, r);
+  context.arcTo(x, y, x + w, y, r);
+  context.closePath();
+}
+
+const SKINS = {
+  retro: {
+    colors: [
+      null,
+      '#4dd0e1', // I - cyan
+      '#ffd54f', // O - yellow
+      '#ba68c8', // T - purple
+      '#81c784', // S - green
+      '#e57373', // Z - red
+      '#90caf9', // J - pale blue
+      '#ffb74d', // L - orange
+      '#9e9e9e', // N - tuerca (gris metálico)
+    ],
+    drawBlock(context, x, y, color, size, alpha) {
+      context.save();
+      context.globalAlpha = alpha;
+      context.fillStyle = color;
+      context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+      // highlight
+      context.fillStyle = 'rgba(255,255,255,0.12)';
+      context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+      context.restore();
+    },
+  },
+
+  neon: {
+    colors: [
+      null,
+      '#00f0ff', // I
+      '#fff200', // O
+      '#d000ff', // T
+      '#39ff14', // S
+      '#ff073a', // Z
+      '#2979ff', // J
+      '#ff8c00', // L
+      '#e0e0e0', // N
+    ],
+    drawBlock(context, x, y, color, size, alpha) {
+      const px = x * size + 2;
+      const py = y * size + 2;
+      const s = size - 4;
+      context.save();
+      context.globalAlpha = alpha;
+      // relleno oscuro con un leve tinte del color
+      context.fillStyle = '#05050a';
+      context.fillRect(px, py, s, s);
+      context.globalAlpha = alpha * 0.18;
+      context.fillStyle = color;
+      context.fillRect(px, py, s, s);
+      // borde brillante con glow
+      context.globalAlpha = alpha;
+      context.shadowColor = color;
+      context.shadowBlur = size * 0.4;
+      context.strokeStyle = color;
+      context.lineWidth = 2;
+      context.strokeRect(px + 1, py + 1, s - 2, s - 2);
+      context.shadowBlur = 0;
+      context.restore();
+    },
+  },
+
+  pastel: {
+    colors: [
+      null,
+      '#a0e7e5', // I
+      '#fff1a8', // O
+      '#d7b8f3', // T
+      '#b4f8c8', // S
+      '#ffaebc', // Z
+      '#a7c7e7', // J
+      '#ffd6a5', // L
+      '#cfd2d6', // N
+    ],
+    drawBlock(context, x, y, color, size, alpha) {
+      const px = x * size + 2;
+      const py = y * size + 2;
+      const s = size - 4;
+      context.save();
+      context.globalAlpha = alpha;
+      roundRectPath(context, px, py, s, s, size * 0.22);
+      context.fillStyle = color;
+      context.fill();
+      context.strokeStyle = 'rgba(0,0,0,0.12)';
+      context.lineWidth = 1;
+      context.stroke();
+      // brillo suave arriba
+      roundRectPath(context, px + 4, py + 3, s - 8, size * 0.18, size * 0.09);
+      context.fillStyle = 'rgba(255,255,255,0.45)';
+      context.fill();
+      context.restore();
+    },
+  },
+
+  pixel: {
+    colors: [
+      null,
+      '#3cbcfc', // I
+      '#f8d038', // O
+      '#b048f8', // T
+      '#58d854', // S
+      '#f83800', // Z
+      '#0058f8', // J
+      '#fc9838', // L
+      '#a8a8a8', // N
+    ],
+    drawBlock(context, x, y, color, size, alpha) {
+      const ox = x * size;
+      const oy = y * size;
+      const p = size / 6; // grilla de 6×6 "píxeles" por bloque
+      const dot = (cx, cy, w = 1, h = 1) =>
+        context.fillRect(Math.round(ox + cx * p), Math.round(oy + cy * p),
+                         Math.ceil(w * p), Math.ceil(h * p));
+      context.save();
+      context.globalAlpha = alpha;
+      context.fillStyle = color;
+      context.fillRect(ox, oy, size, size);
+      // bisel claro: arriba e izquierda
+      context.fillStyle = 'rgba(255,255,255,0.45)';
+      dot(0, 0, 6, 1);
+      dot(0, 1, 1, 5);
+      // bisel oscuro: abajo y derecha
+      context.fillStyle = 'rgba(0,0,0,0.40)';
+      dot(1, 5, 5, 1);
+      dot(5, 1, 1, 4);
+      // puntos de textura
+      context.fillStyle = 'rgba(255,255,255,0.75)';
+      dot(1, 1);
+      context.fillStyle = 'rgba(0,0,0,0.25)';
+      dot(3, 3);
+      dot(4, 2);
+      dot(2, 4);
+      context.restore();
+    },
+  },
+};
+
+const skinSelect = document.getElementById('skin-select');
+let activeSkin = SKINS[DEFAULT_SKIN];
+let COLORS = activeSkin.colors;
+
+function isValidSkin(name) {
+  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(SKINS, name);
+}
+
+// Activa una skin, actualiza la clase del body (fondo/grilla del canvas) y
+// redibuja en caliente, aunque el juego esté en pausa o terminado.
+function applySkin(name) {
+  if (!isValidSkin(name)) name = DEFAULT_SKIN;
+  activeSkin = SKINS[name];
+  COLORS = activeSkin.colors;
+  for (const key of Object.keys(SKINS))
+    document.body.classList.toggle(`skin-${key}`, key === name);
+  skinSelect.value = name;
+  redrawForSkin();
+  return name;
+}
+
+function redrawForSkin() {
+  if (!board) return;
+  if (gameOver || !current) {
+    // En game over `current` es la pieza que chocó al spawnear: se dibuja
+    // sólo el tablero para no mostrarla encimada sobre los bloques.
+    // Sin `current` (pantalla de inicio) queda sólo la grilla del tablero vacío.
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawGrid();
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++)
+        drawBlock(ctx, c, r, board[r][c], BLOCK);
+  } else {
+    draw();
+  }
+  if (next) drawNext();
+}
+
+let savedSkin = null;
+try { savedSkin = localStorage.getItem(SKIN_STORAGE_KEY); } catch (_) { /* sin storage */ }
+applySkin(savedSkin);
+
+skinSelect.addEventListener('change', () => {
+  const name = applySkin(skinSelect.value);
+  try { localStorage.setItem(SKIN_STORAGE_KEY, name); } catch (_) { /* sin storage */ }
+  skinSelect.blur(); // que las flechas vuelvan al juego
+});
+
+// Si el select quedó enfocado sin cambiar (se abrió y cerró), las teclas del
+// juego no deben cambiar la skin: se cancela su efecto en el select y se le
+// saca el foco; el evento sigue burbujeando al handler del juego.
+const SKIN_GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyX', 'KeyP', 'Escape'];
+skinSelect.addEventListener('keydown', e => {
+  if (!SKIN_GAME_KEYS.includes(e.code)) return;
+  e.preventDefault();
+  skinSelect.blur();
+});
+// ==== /SKINS ====
 
 showStartScreen();

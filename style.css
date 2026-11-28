@@ -531,3 +531,59 @@ kbd {
   color: #e57373;
   border-color: #e57373;
 }
+
+/* ---- Skins ---- */
+/* El selector queda por encima del overlay para poder cambiar de skin
+   también con el juego en pausa o en game over. */
+.skin-section {
+  position: relative;
+  z-index: 2;
+}
+
+.skin-select {
+  background: var(--toggle-bg);
+  border: 1px solid var(--toggle-border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 13px;
+  font-family: 'Courier New', Courier, monospace;
+  color: var(--toggle-text);
+  cursor: pointer;
+  letter-spacing: 1px;
+  transition: background 0.25s, color 0.25s, border-color 0.25s;
+}
+
+.skin-select:hover,
+.skin-select:focus {
+  border-color: #7aa2f7;
+  color: #7aa2f7;
+  outline: none;
+}
+
+/* Retro usa las variables por defecto de :root / body.light-mode.
+   Se repite el selector con .light-mode para ganarle en especificidad. */
+body.skin-neon,
+body.light-mode.skin-neon {
+  --canvas-bg: #000000;
+  --grid-line: #12121c;
+}
+
+body.skin-pastel {
+  --canvas-bg: #24212f;
+  --grid-line: #302b3e;
+}
+
+body.light-mode.skin-pastel {
+  --canvas-bg: #fdf6fb;
+  --grid-line: #efdeea;
+}
+
+body.skin-pixel {
+  --canvas-bg: #15181c;
+  --grid-line: #22272d;
+}
+
+body.light-mode.skin-pixel {
+  --canvas-bg: #e6e6d6;
+  --grid-line: #d0d0bc;
+}
