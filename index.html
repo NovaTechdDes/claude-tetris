@@ -42,7 +42,7 @@
             <li><kbd>↑</kbd> rotar</li>
             <li><kbd>↓</kbd> bajar</li>
             <li><kbd>Space</kbd> caída</li>
-            <li><kbd>P</kbd> pausa</li>
+            <li><kbd>P</kbd><kbd>Esc</kbd> pausa</li>
           </ul>
         </div>
       </aside>
@@ -53,6 +53,33 @@
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
         <button id="restart-btn">Reiniciar</button>
+      </div>
+    </div>
+
+    <div id="pause-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="pause-box">
+        <p id="pause-title" class="pause-title">PAUSA</p>
+        <button id="pause-resume-btn" class="pause-item pause-btn pause-btn-primary">Reanudar</button>
+        <button id="pause-restart-btn" class="pause-item pause-btn">Reiniciar</button>
+        <button id="pause-controls-btn" class="pause-item pause-btn" aria-expanded="false" aria-controls="pause-controls-list">Ver controles</button>
+        <ul id="pause-controls-list" class="pause-controls" hidden>
+          <li><kbd>←</kbd><kbd>→</kbd> mover</li>
+          <li><kbd>↑</kbd><kbd>X</kbd> rotar</li>
+          <li><kbd>↓</kbd> bajar</li>
+          <li><kbd>Space</kbd> caída</li>
+          <li><kbd>P</kbd><kbd>Esc</kbd> pausa / menú</li>
+          <li><kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd> navegar menú</li>
+        </ul>
+        <div class="pause-level">
+          <span class="label">NIVEL INICIAL</span>
+          <div id="pause-level" class="pause-item pause-level-control" tabindex="0" role="spinbutton"
+               aria-label="Nivel inicial" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1">
+            <button id="pause-level-down" class="pause-level-btn" tabindex="-1" aria-label="Bajar nivel inicial">−</button>
+            <span id="pause-level-value" class="pause-level-value">1</span>
+            <button id="pause-level-up" class="pause-level-btn" tabindex="-1" aria-label="Subir nivel inicial">+</button>
+          </div>
+          <span class="pause-hint">←/→ para cambiar · se aplica al reiniciar</span>
+        </div>
       </div>
     </div>
   </div>

@@ -108,7 +108,7 @@ function clearLines() {
   if (cleared) {
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
-    level = Math.floor(lines / 10) + 1;
+    level = Math.max(gameStartLevel, Math.floor(lines / 10) + 1);
     dropInterval = Math.max(100, 1000 - (level - 1) * 90);
     updateHUD();
   }
@@ -232,13 +232,12 @@ function togglePause() {
   if (gameOver) return;
   paused = !paused;
   if (!paused) {
+    closePauseMenu();
     lastTime = performance.now();
     loop(lastTime);
   } else {
     cancelAnimationFrame(animId);
-    overlayTitle.textContent = 'PAUSA';
-    overlayScore.textContent = '';
-    overlay.classList.remove('hidden');
+    openPauseMenu();
   }
 }
 
@@ -263,22 +262,24 @@ function init() {
   board = createBoard();
   score = 0;
   lines = 0;
-  level = 1;
+  gameStartLevel = startLevel;
+  level = gameStartLevel;
   paused = false;
   gameOver = false;
-  dropInterval = 1000;
+  dropInterval = Math.max(100, 1000 - (level - 1) * 90);
   dropAccum = 0;
   lastTime = performance.now();
   next = randomPiece();
   spawn();
   updateHUD();
   overlay.classList.add('hidden');
+  closePauseMenu();
   cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
 }
 
 document.addEventListener('keydown', e => {
-  if (e.code === 'KeyP') { togglePause(); return; }
+  if (handlePauseKeys(e)) return;
   if (paused || gameOver) return;
   switch (e.code) {
     case 'ArrowLeft':
@@ -328,5 +329,145 @@ themeToggle.addEventListener('click', () => {
   applyTheme(isLight);
   localStorage.setItem('tetris-theme', isLight ? 'light' : 'dark');
 });
+
+// ==== MENU DE PAUSA ====
+const MIN_START_LEVEL = 1;
+const MAX_START_LEVEL = 10;
+const START_LEVEL_KEY = 'tetris-start-level';
+const RESUME_GRACE_MS = 150;
+
+const pauseOverlay = document.getElementById('pause-overlay');
+const pauseResumeBtn = document.getElementById('pause-resume-btn');
+const pauseRestartBtn = document.getElementById('pause-restart-btn');
+const pauseControlsBtn = document.getElementById('pause-controls-btn');
+const pauseControlsList = document.getElementById('pause-controls-list');
+const pauseLevelControl = document.getElementById('pause-level');
+const pauseLevelValue = document.getElementById('pause-level-value');
+const pauseLevelDown = document.getElementById('pause-level-down');
+const pauseLevelUp = document.getElementById('pause-level-up');
+// Orden de navegación con ↑/↓
+const pauseItems = [pauseResumeBtn, pauseRestartBtn, pauseControlsBtn, pauseLevelControl];
+
+let startLevel = loadStartLevel(); // elegido en el menú; se aplica en la próxima partida
+let gameStartLevel = startLevel;   // fijado por init(): nivel mínimo de la partida en curso
+let resumeGuardUntil = 0;   // hasta este instante (ms) se ignoran las teclas de juego
+let ignoreHeldKeys = false; // ignora la autorrepetición de teclas que venían apretadas desde el menú
+
+function loadStartLevel() {
+  let raw = null;
+  try { raw = localStorage.getItem(START_LEVEL_KEY); } catch (_) { /* storage bloqueado */ }
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= MIN_START_LEVEL && n <= MAX_START_LEVEL ? n : MIN_START_LEVEL;
+}
+
+function setStartLevel(n) {
+  startLevel = Math.min(MAX_START_LEVEL, Math.max(MIN_START_LEVEL, n));
+  try { localStorage.setItem(START_LEVEL_KEY, String(startLevel)); } catch (_) { /* storage bloqueado */ }
+  renderStartLevel();
+}
+
+function renderStartLevel() {
+  pauseLevelValue.textContent = startLevel;
+  pauseLevelControl.setAttribute('aria-valuenow', String(startLevel));
+  pauseLevelDown.disabled = startLevel <= MIN_START_LEVEL;
+  pauseLevelUp.disabled = startLevel >= MAX_START_LEVEL;
+}
+
+function setControlsVisible(show) {
+  pauseControlsList.hidden = !show;
+  pauseControlsBtn.setAttribute('aria-expanded', String(show));
+  pauseControlsBtn.textContent = show ? 'Ocultar controles' : 'Ver controles';
+}
+
+function openPauseMenu() {
+  setControlsVisible(false);
+  renderStartLevel();
+  pauseOverlay.classList.remove('hidden');
+  pauseResumeBtn.focus();
+}
+
+// Cierra el menú y arma la protección contra inputs accidentales al volver al juego.
+function closePauseMenu() {
+  pauseOverlay.classList.add('hidden');
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  resumeGuardUntil = performance.now() + RESUME_GRACE_MS;
+  ignoreHeldKeys = true;
+}
+
+function movePauseFocus(delta) {
+  const n = pauseItems.length;
+  const i = pauseItems.findIndex(el => el.contains(document.activeElement));
+  const target = i === -1 ? (delta > 0 ? 0 : n - 1) : (i + delta + n) % n;
+  pauseItems[target].focus();
+}
+
+function handleMenuKey(e) {
+  const active = document.activeElement;
+  switch (e.code) {
+    case 'ArrowUp':
+      e.preventDefault();
+      movePauseFocus(-1);
+      break;
+    case 'ArrowDown':
+      e.preventDefault();
+      movePauseFocus(1);
+      break;
+    case 'Tab': // el foco no sale del menú (es modal)
+      e.preventDefault();
+      movePauseFocus(e.shiftKey ? -1 : 1);
+      break;
+    case 'ArrowLeft':
+    case 'ArrowRight':
+      e.preventDefault();
+      if (pauseLevelControl.contains(active)) {
+        setStartLevel(startLevel + (e.code === 'ArrowRight' ? 1 : -1));
+      }
+      break;
+    case 'Enter':
+    case 'NumpadEnter':
+    case 'Space':
+      // Activamos nosotros el botón y cancelamos la acción nativa para que no se dispare dos veces.
+      // Fuera del menú (p. ej. el toggle de tema clickeado con el mouse) se deja el comportamiento nativo.
+      if (!pauseOverlay.contains(active)) break;
+      e.preventDefault();
+      if (!e.repeat && active instanceof HTMLButtonElement) active.click();
+      break;
+  }
+}
+
+// Devuelve true si la tecla fue consumida y el juego NO debe procesarla.
+function handlePauseKeys(e) {
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    e.preventDefault();
+    if (!e.repeat) togglePause();
+    return true;
+  }
+  if (paused) {
+    handleMenuKey(e);
+    return true;
+  }
+  if (gameOver) return false;
+  const inGrace = performance.now() < resumeGuardUntil;
+  // Las repeticiones se ignoran hasta que llegue una pulsación nueva fuera de la ventana de gracia.
+  if (e.repeat) return ignoreHeldKeys || inGrace;
+  if (inGrace) return true;
+  ignoreHeldKeys = false;
+  return false;
+}
+
+// Evita que Space/Enter suelten un "click" nativo sobre un botón del menú en el keyup.
+document.addEventListener('keyup', e => {
+  if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && pauseOverlay.contains(e.target)) {
+    e.preventDefault();
+  }
+});
+
+pauseResumeBtn.addEventListener('click', () => { if (paused) togglePause(); });
+pauseRestartBtn.addEventListener('click', () => init()); // init() cierra el menú y aplica startLevel
+pauseControlsBtn.addEventListener('click', () => setControlsVisible(pauseControlsList.hidden));
+pauseLevelDown.addEventListener('click', () => setStartLevel(startLevel - 1));
+pauseLevelUp.addEventListener('click', () => setStartLevel(startLevel + 1));
+
+renderStartLevel();
 
 init();
